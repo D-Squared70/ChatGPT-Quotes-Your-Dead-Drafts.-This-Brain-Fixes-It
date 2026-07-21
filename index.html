@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Company Brain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Anek+Latin:wght@300;400;500;600&family=Google+Sans+Code:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============ THE STACKS — private-library minimalism ============ */
+:root{
+  --bg:#0A100E;
+  --ink:#EDE9DC;
+  --ink2:rgba(237,233,220,.64);
+  --ink3:rgba(237,233,220,.38);
+  --hair:rgba(237,233,220,.20);
+  --accent:#D9A83C;
+  --good:#56C08C;
+  --bad:#E06B54;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{font-family:'Anek Latin',sans-serif;color:var(--ink)}
+
+#stage{
+  position:absolute;left:50%;top:50%;
+  height:720px;width:1280px;
+  transform:translate(-50%,-50%);
+  transform-origin:center center;
+  background:var(--bg);
+}
+#stage::before{ /* soft top vignette */
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(1100px 540px at 50% -12%,rgba(237,233,220,.055),transparent 70%);
+}
+#glow{position:absolute;inset:0;pointer-events:none;transition:background .8s ease}
+
+/* ---------- chrome ---------- */
+#counter{
+  position:absolute;top:30px;right:40px;z-index:30;
+  font-family:'Google Sans Code',monospace;font-size:13px;letter-spacing:.14em;
+  color:var(--ink3);
+}
+#counter b{color:var(--ink2);font-weight:500}
+
+/* left-center nav : mini book spines on shelf ticks */
+#nav{
+  position:absolute;left:36px;top:50%;transform:translateY(-50%);z-index:30;
+  display:flex;flex-direction:column;gap:21px;
+}
+.nitem{display:flex;align-items:flex-end;gap:12px;cursor:pointer}
+.nspine{
+  display:block;width:7px;height:13px;border-radius:2px 2px 0 0;
+  border:1px solid var(--ink3);border-bottom:none;position:relative;
+  transition:all .35s ease;
+}
+.nspine::after{ /* the little shelf under each spine */
+  content:'';position:absolute;left:-5px;right:-5px;bottom:-1px;height:1px;
+  background:var(--hair);
+}
+.nlabel{
+  font-size:13.5px;font-weight:400;letter-spacing:.04em;color:var(--ink3);
+  transition:color .35s ease;line-height:1;padding-bottom:1px;
+}
+.nitem.done .nspine{background:rgba(237,233,220,.30);border-color:transparent}
+.nitem.done .nlabel{color:var(--ink3)}
+.nitem.active .nspine{
+  background:var(--acc,#D9A83C);border-color:transparent;height:17px;
+  box-shadow:0 0 12px 1px color-mix(in srgb,var(--acc,#D9A83C) 55%,transparent);
+}
+.nitem.active .nlabel{color:var(--ink);font-weight:500}
+
+/* ---------- slides ---------- */
+.slide{
+  position:absolute;inset:0;padding:74px 110px 40px 190px;
+  display:flex;flex-direction:column;align-items:flex-start;
+  opacity:0;pointer-events:none;transition:opacity .45s ease;
+}
+.slide.active{opacity:1;pointer-events:auto}
+
+h1{
+  font-family:'Old Standard TT',serif;font-weight:400;
+  font-size:47px;line-height:1.12;letter-spacing:.002em;
+  margin-bottom:34px;
+}
+h1 em{font-style:italic;color:var(--accent)}
+.sub{
+  font-size:17.5px;font-weight:300;color:var(--ink2);letter-spacing:.01em;
+  margin:-22px 0 30px 2px;
+}
+
+/* mono bits */
+.mono,.chip,.slip,.tag{font-family:'Google Sans Code',monospace}
+.chip{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:13px;letter-spacing:.1em;color:var(--ink2);
+  border:1px solid rgba(237,233,220,.24);border-radius:6px;
+  padding:8px 14px;white-space:nowrap;
+}
+.chip.dash{border-style:dashed;color:var(--ink2)}
+.chip.acc{border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent)}
+
+/* checkout-slip (the receipt) */
+.slip{
+  display:inline-flex;align-items:center;gap:9px;
+  font-size:13.5px;letter-spacing:.05em;color:var(--ink2);
+  background:rgba(237,233,220,.045);
+  border:1px solid rgba(237,233,220,.20);border-radius:4px;
+  padding:7px 12px;white-space:nowrap;
+}
+.slip .ok{color:var(--good);font-size:14px}
+
+/* CSS arrow (horizontal) */
+.harr{position:relative;height:1.5px;background:var(--ink3);flex:none}
+.harr::after{
+  content:'';position:absolute;right:-1px;top:50%;width:8px;height:8px;
+  border-top:1.5px solid var(--ink3);border-right:1.5px solid var(--ink3);
+  transform:translateY(-50%) rotate(45deg);transform-origin:center;
+}
+.harr.acc{background:var(--accent)}
+.harr.acc::after{border-color:var(--accent)}
+
+/* ---------- shelves & spines ---------- */
+.shelfrow{display:flex;align-items:flex-end;gap:9px;border-bottom:1px solid var(--hair);padding:0 10px}
+.spine{width:25px;background:rgba(237,233,220,.15);border-radius:3px 3px 0 0;flex:none;transition:all .3s}
+.spine.on{
+  background:var(--accent);
+  box-shadow:0 0 18px 1px color-mix(in srgb,var(--accent) 40%,transparent);
+}
+
+/* ---------- prompt panels ---------- */
+.pwrap{position:relative;width:100%}
+.ptab{
+  position:absolute;top:-13px;left:26px;z-index:2;
+  font-family:'Google Sans Code',monospace;font-size:11.5px;letter-spacing:.18em;
+  color:var(--accent);background:var(--bg);
+  border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  border-radius:5px;padding:5px 12px;
+}
+.ptab .sep{color:var(--ink3);margin:0 4px}
+.ptab .off{color:var(--ink3);letter-spacing:.18em}
+.prompt{
+  font-family:'Google Sans Code',monospace;font-weight:300;
+  background:rgba(237,233,220,.035);
+  border:1px solid rgba(237,233,220,.13);border-radius:12px;
+  padding:30px 36px 28px;color:var(--ink);
+  line-height:1.62;max-height:560px;overflow-y:auto;
+}
+.prompt p+p{margin-top:1.05em}
+.prompt .li{display:flex;gap:14px}
+.prompt .li+.li{margin-top:.85em}
+.prompt .li b{font-weight:500;color:var(--accent);flex:none}
+.hl{
+  background:color-mix(in srgb,var(--accent) 24%,transparent);
+  color:#fff;border-bottom:2px solid var(--accent);
+  padding:0 5px;border-radius:4px 4px 0 0;white-space:nowrap;
+}
+.hl.wr{white-space:normal}
+
+/* ---------- recap ---------- */
+/* video link card */
+.vlink{display:flex;align-items:center;gap:20px;text-decoration:none;margin-top:16px;width:fit-content}
+.vthumb{position:relative;width:200px;height:112px;border-radius:8px;overflow:hidden;
+  border:1px solid rgba(237,233,220,.22);flex:none}
+.vthumb img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.85)}
+.vthumb::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  border-left:16px solid rgba(237,233,220,.92);border-top:10px solid transparent;border-bottom:10px solid transparent;
+  filter:drop-shadow(0 0 8px rgba(0,0,0,.6))}
+.vbtn{font-family:'Google Sans Code',monospace;font-size:12.5px;letter-spacing:.14em;color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:6px;padding:9px 15px;
+  background:color-mix(in srgb,var(--accent) 10%,transparent);transition:all .25s;white-space:nowrap}
+.vlink:hover .vbtn{background:var(--accent);color:var(--bg)}
+.rev{opacity:0;transition:opacity .45s ease}
+.rev.on{opacity:1}
+.fade{opacity:.13;transition:opacity .4s ease}
+.fade.on{opacity:.34}
+.fade.on.cur{opacity:1}
+.rrow{display:flex;align-items:center;gap:22px;margin-bottom:26px}
+.rglyph{
+  width:40px;height:40px;flex:none;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);
+  border-radius:8px;display:flex;align-items:center;justify-content:center;
+}
+.rtext{font-size:23px;font-weight:300;letter-spacing:.01em}
+.rtext b{font-weight:500;color:var(--c)}
+
+svg text{font-family:'Google Sans Code',monospace}
+svg .lbl{fill:var(--ink2);letter-spacing:.08em}
+svg .lbl2{fill:var(--ink);letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+  <div id="counter"><b id="cnum">01</b> / <span id="ctot"></span></div>
+  <div id="nav"></div>
+
+<!-- ============ CH0 · ONE SHELF ============ -->
+
+<!-- S1 : 20 / 80 -->
+<section class="slide" data-ch="0">
+  <h1>A small <em>slice</em> does most of the work.</h1>
+  <div style="position:relative;width:900px;margin-top:66px">
+    <div style="position:absolute;left:10px;top:-66px;font-family:'Old Standard TT',serif;font-size:33px;color:var(--ink);white-space:nowrap">80% <span style="font-size:20px;color:var(--ink2);font-style:italic">of the questions you ask</span></div>
+    <svg width="96" height="26" style="position:absolute;left:10px;top:-24px" viewBox="0 0 96 26">
+      <path d="M2 24 V10 Q2 3 9 3 H87 Q94 3 94 10 V24" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </svg>
+    <div class="shelfrow" style="width:900px;height:170px" data-spines="25" data-acc="0,1,2" data-acch="152,139,147" data-taper="108,16"></div>
+    <div style="margin-top:16px;padding:0 8px">
+      <div style="font-family:'Old Standard TT',serif;font-size:26px;color:var(--accent)">20% <span style="font-size:18px;font-style:italic;color:var(--ink2)">of the files</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- S2 : pick one shelf -->
+<section class="slide" data-ch="0">
+  <h1>Start <em>small</em>.</h1>
+  <div style="display:flex;flex-direction:column;gap:34px;margin-top:26px">
+    <div class="shelfrow dim" style="width:640px;height:52px" data-spines="18" data-hmin="26" data-hmax="44"></div>
+    <div style="position:relative">
+      <div class="shelfrow" style="width:640px;height:52px" data-spines="18" data-acc="all" data-hmin="26" data-hmax="44"></div>
+      <div class="mono" style="position:absolute;right:8px;bottom:-27px;font-size:13px;letter-spacing:.12em;color:var(--accent)">THIS YEAR&nbsp;&nbsp;<span style="color:var(--ink2)">(ONE CLIENT OR ONE PROJECT)</span></div>
+    </div>
+    <div class="shelfrow dim" style="width:640px;height:52px" data-spines="18" data-hmin="26" data-hmax="44"></div>
+    <div class="shelfrow dim" style="width:640px;height:52px" data-spines="18" data-hmin="26" data-hmax="44"></div>
+  </div>
+</section>
+
+<!-- ============ CH1 · COPY FIRST ============ -->
+
+<!-- S3 : the copy -->
+<section class="slide" data-ch="1">
+  <h1>The AI works on a <em>copy</em>.</h1>
+  <div style="display:flex;align-items:center;gap:38px;margin-top:60px">
+    <div style="width:280px;border:1px solid rgba(237,233,220,.25);border-radius:12px;padding:26px 28px;position:relative">
+      <div style="position:absolute;top:-11px;left:22px;background:var(--bg);padding:0 10px" class="mono"><span style="font-size:12px;letter-spacing:.16em;color:var(--ink2)">YOUR ORIGINALS</span></div>
+      <svg width="54" height="42" viewBox="0 0 64 52"><path d="M4 10 Q4 5 9 5 H24 L30 12 H55 Q60 12 60 17 V42 Q60 47 55 47 H9 Q4 47 4 42 Z" fill="none" stroke="var(--ink2)" stroke-width="1.5"/></svg>
+      <div class="mono" style="font-size:13px;letter-spacing:.14em;color:var(--ink2);margin-top:16px">UNTOUCHED</div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <svg width="34" height="30" viewBox="0 0 34 30">
+        <rect x="3" y="8" width="18" height="18" rx="3" fill="none" stroke="var(--ink3)" stroke-width="1.5"/>
+        <rect x="11" y="3" width="18" height="18" rx="3" fill="var(--bg)" stroke="var(--ink2)" stroke-width="1.5"/>
+      </svg>
+      <div class="harr" style="width:74px"></div>
+    </div>
+    <div style="width:300px;border:1px solid color-mix(in srgb,var(--accent) 65%,transparent);border-radius:12px;padding:26px 28px;position:relative;box-shadow:0 0 34px color-mix(in srgb,var(--accent) 14%,transparent)">
+      <div style="position:absolute;top:-11px;left:22px;background:var(--bg);padding:0 10px" class="mono"><span style="font-size:12px;letter-spacing:.16em;color:var(--accent)">CLIENT&nbsp;BRAIN</span></div>
+      <svg width="54" height="42" viewBox="0 0 64 52"><path d="M4 10 Q4 5 9 5 H24 L30 12 H55 Q60 12 60 17 V42 Q60 47 55 47 H9 Q4 47 4 42 Z" fill="none" stroke="var(--accent)" stroke-width="1.6"/></svg>
+      <div class="mono" style="font-size:13px;letter-spacing:.14em;color:var(--ink);margin-top:16px">THE AI’S WORKSPACE</div>
+    </div>
+  </div>
+</section>
+
+<!-- S5 : three rules -->
+<section class="slide" data-ch="1">
+  <h1>Three <em>standing</em> rules.</h1>
+  <div class="pwrap" style="width:960px;margin-top:8px">
+    <div class="ptab">CLAUDE.md<span class="sep">·</span>AGENTS.md</div>
+    <div class="prompt" style="font-size:19px">
+      <div class="li"><b>1.</b><span>Never delete a file. If a file should go away, <span class="hl wr">move it to a folder called "archive"</span> instead.</span></div>
+      <div class="li"><b>2.</b><span>Every time you move a file to the archive, add a line to a file called <span class="hl">archive-log.md</span>: what you moved and why.</span></div>
+      <div class="li"><b>3.</b><span>Only make claims you can back up with a specific file. If you are not sure, <span class="hl">say "not sure"</span> instead of guessing.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CH2 · LOOK FIRST ============ -->
+
+<!-- S6 : explore, don't command -->
+<section class="slide" data-ch="2">
+  <h1>Every folder's mess is <em>different</em> —<br>let it look first.</h1>
+  <div style="display:flex;align-items:flex-start;gap:26px;margin-top:40px">
+    <div style="border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:10px;padding:20px 24px;display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:52px">
+      <svg width="46" height="30" viewBox="0 0 46 30">
+        <ellipse cx="23" cy="15" rx="20" ry="12" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+        <circle cx="23" cy="15" r="5.5" fill="var(--accent)"/>
+      </svg>
+      <span class="mono" style="font-size:13px;letter-spacing:.14em;color:var(--ink)">IT EXPLORES</span>
+    </div>
+    <div class="harr acc" style="width:48px;margin-top:110px"></div>
+    <div style="border:1px solid rgba(237,233,220,.25);border-radius:10px;padding:18px 22px;flex:none">
+      <div class="mono" style="font-size:12px;letter-spacing:.14em;color:var(--ink2);margin-bottom:13px">WHAT IT FINDS</div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <span class="mono" style="font-size:13px;letter-spacing:.1em;color:var(--ink2);padding:8px 12px;border:1px solid rgba(237,233,220,.18);border-radius:6px">DUPLICATES</span>
+        <span class="mono" style="font-size:13px;letter-spacing:.1em;color:var(--accent);padding:8px 12px;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:6px;background:color-mix(in srgb,var(--accent) 12%,transparent)">MULTIPLE VERSIONS</span>
+        <span class="mono" style="font-size:13px;letter-spacing:.1em;color:var(--ink2);padding:8px 12px;border:1px solid rgba(237,233,220,.18);border-radius:6px">STRAY DRAFTS</span>
+        <span class="mono" style="font-size:13px;letter-spacing:.1em;color:var(--ink2);padding:8px 12px;border:1px solid rgba(237,233,220,.18);border-radius:6px">FILES THAT DON'T BELONG</span>
+      </div>
+    </div>
+    <div class="harr acc" style="width:48px;margin-top:100px"></div>
+    <svg width="312" height="244" viewBox="0 0 312 244" style="margin-top:60px">
+      <defs>
+        <marker id="mBad" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M1 1 L7 4.5 L1 8" fill="none" stroke="var(--bad)" stroke-width="1.6" stroke-linecap="round"/></marker>
+      </defs>
+      <text x="64" y="16" font-size="12.5" class="lbl">WHICH ONE IS TRUE&nbsp;?</text>
+      <g transform="translate(34,44)">
+        <rect x="-19" y="-19" width="38" height="38" rx="6" transform="rotate(45)" fill="none" stroke="var(--ink2)" stroke-width="1.5"/>
+        <text x="0" y="6" text-anchor="middle" font-size="16" fill="var(--ink)">?</text>
+      </g>
+      <g fill="none" stroke="rgba(237,233,220,.32)" stroke-width="1.2" stroke-dasharray="4 5" stroke-linecap="round">
+        <path d="M34 71 L34 76 Q34 84 42 84 L64 84"/>
+        <path d="M34 71 L34 176 Q34 184 42 184 L64 184"/>
+      </g>
+      <path d="M34 71 L34 126 Q34 134 42 134 L56 134" fill="none" stroke="var(--bad)" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mBad)"/>
+      <g transform="translate(64,64)">
+        <rect width="224" height="40" rx="7" fill="none" stroke="rgba(237,233,220,.30)" stroke-width="1.2"/>
+        <text x="16" y="25" font-size="13" class="lbl2">pricing_final.docx</text>
+      </g>
+      <g transform="translate(64,114)">
+        <rect width="224" height="40" rx="7" fill="var(--bg)" stroke="var(--bad)" stroke-width="1.4"/>
+        <text x="16" y="25" font-size="13" class="lbl2">pricing_2023.docx</text>
+        <text x="204" y="25" font-size="14" fill="var(--bad)">✕</text>
+      </g>
+      <g transform="translate(64,164)">
+        <rect width="224" height="40" rx="7" fill="none" stroke="rgba(237,233,220,.30)" stroke-width="1.2"/>
+        <text x="16" y="25" font-size="13" class="lbl2">pricing_FINAL2.docx</text>
+      </g>
+      <text x="176" y="232" text-anchor="middle" font-size="12.5" fill="var(--accent)" letter-spacing=".14em">THE MOST COMMON MISS</text>
+    </svg>
+  </div>
+</section>
+
+<!-- S7 : the explore prompt (cleanup table + version rules) -->
+<section class="slide" data-ch="2" style="padding-top:58px">
+  <h1 style="font-size:42px;margin-bottom:26px">The <em>explore</em> prompt.</h1>
+  <div class="pwrap" style="width:1000px">
+    <div class="ptab">PROMPT</div>
+    <div class="prompt" style="font-size:16.5px;line-height:1.58;padding:26px 32px 24px">
+      <p>I'm turning this folder into a clean source an AI can answer questions from. This is a <span class="hl wr">read-only pass — change nothing yet</span>. Read the files, then report back with two things:</p>
+      <div class="li" style="margin-top:.9em"><b>1.</b><span>A cleanup table — <span class="hl wr">one row per issue</span> you found: duplicates, outdated versions, drafts, or files that don't belong. For each row: the files involved, your recommendation (<span class="hl wr">keep, archive, or ask me</span>), and the evidence behind it. I'll approve or reject each row.</span></div>
+      <div class="li"><b>2.</b><span>My versioning rules, as you see them in the files: how do I name documents, and <span class="hl wr">how would you tell which version is current?</span> List the rules, and <span class="hl wr">I'll correct any that are wrong</span>.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- S8 : heavy once -->
+<section class="slide" data-ch="2">
+  <h1>Pay the reading bill <em>once</em>.</h1>
+  <div style="display:flex;align-items:flex-end;gap:90px;margin-top:40px">
+    <svg width="500" height="300" viewBox="0 0 500 300">
+      <text x="40" y="26" text-anchor="middle" font-size="12.5" class="lbl">SPEND</text>
+      <line x1="40" y1="38" x2="40" y2="272" stroke="var(--hair)" stroke-width="1"/>
+      <line x1="40" y1="272" x2="490" y2="272" stroke="var(--hair)" stroke-width="1"/>
+      <rect x="100" y="52" width="120" height="220" rx="6" fill="color-mix(in srgb,var(--accent) 82%,transparent)"/>
+      <text x="160" y="40" text-anchor="middle" font-size="13" fill="var(--ink)" letter-spacing=".14em">BUILDING</text>
+      <text x="160" y="296" text-anchor="middle" font-size="12.5" class="lbl">ONCE</text>
+      <rect x="330" y="230" width="120" height="42" rx="6" fill="rgba(237,233,220,.22)"/>
+      <text x="390" y="212" text-anchor="middle" font-size="13" fill="var(--ink2)" letter-spacing=".14em">MAINTAINING</text>
+      <text x="390" y="296" text-anchor="middle" font-size="12.5" class="lbl">EVERY DAY AFTER</text>
+    </svg>
+    <div style="display:flex;flex-direction:column;gap:15px;margin-bottom:40px">
+      <span class="chip dash">FABLE 5 · GPT-5.6</span>
+      <span class="chip dash">EFFORT = HIGH</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CH3 · BUILD ============ -->
+
+<!-- S11 : three layers like a book -->
+<section class="slide" data-ch="3">
+  <h1>Three layers, like a <em>book</em>.</h1>
+  <svg width="960" height="380" viewBox="0 0 960 380" style="margin-top:6px">
+    <!-- L1 : map.md -->
+    <text x="20" y="124" font-size="12.5" class="lbl">THE TABLE OF CONTENTS</text>
+    <g transform="translate(20,140)">
+      <rect width="176" height="96" rx="10" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="18" y="30" font-size="15.5" fill="var(--accent)">map.md</text>
+      <g fill="rgba(237,233,220,.42)">
+        <rect x="18" y="46" width="112" height="4" rx="2"/>
+        <rect x="18" y="58" width="128" height="4" rx="2" fill="color-mix(in srgb,var(--accent) 78%,transparent)"/>
+        <rect x="18" y="70" width="96" height="4" rx="2"/>
+      </g>
+    </g>
+    <text x="20" y="260" font-size="12.5" class="lbl">ONE LINE PER FILE</text>
+    <!-- L2 : summaries -->
+    <g class="rev" data-s="1">
+    <g stroke="rgba(237,233,220,.28)" stroke-width="1.2" stroke-dasharray="4 5">
+      <line x1="196" y1="140" x2="346" y2="64"/>
+      <line x1="196" y1="236" x2="346" y2="316"/>
+    </g>
+    <text x="346" y="48" font-size="12.5" class="lbl">THE CHAPTER SUMMARIES</text>
+    <g transform="translate(346,64)">
+      <rect width="230" height="252" rx="10" fill="none" stroke="rgba(237,233,220,.30)" stroke-width="1.3"/>
+      <text x="18" y="30" font-size="15.5" fill="var(--accent)">summaries/</text>
+      <g fill="rgba(237,233,220,.38)">
+        <rect x="18" y="52" width="194" height="34" rx="5" fill="none" stroke="rgba(237,233,220,.26)"/>
+        <rect x="30" y="63" width="120" height="4" rx="2"/><rect x="30" y="73" width="150" height="4" rx="2"/>
+        <rect x="18" y="98" width="194" height="34" rx="5" fill="color-mix(in srgb,var(--accent) 8%,transparent)" stroke="color-mix(in srgb,var(--accent) 55%,transparent)"/>
+        <rect x="30" y="109" width="140" height="4" rx="2" fill="color-mix(in srgb,var(--accent) 62%,transparent)"/><rect x="30" y="119" width="110" height="4" rx="2"/>
+        <rect x="18" y="144" width="194" height="34" rx="5" fill="none" stroke="rgba(237,233,220,.26)"/>
+        <rect x="30" y="155" width="126" height="4" rx="2"/><rect x="30" y="165" width="152" height="4" rx="2"/>
+        <rect x="18" y="190" width="194" height="34" rx="5" fill="color-mix(in srgb,var(--accent) 8%,transparent)" stroke="color-mix(in srgb,var(--accent) 55%,transparent)"/>
+        <rect x="30" y="201" width="144" height="4" rx="2" fill="color-mix(in srgb,var(--accent) 62%,transparent)"/><rect x="30" y="211" width="104" height="4" rx="2"/>
+      </g>
+    </g>
+    <text x="346" y="340" font-size="12.5" class="lbl">ONE PER DOCUMENT</text>
+    </g>
+    <!-- L3 : raw files -->
+    <g class="rev" data-s="2">
+    <g stroke="rgba(237,233,220,.28)" stroke-width="1.2" stroke-dasharray="4 5">
+      <line x1="576" y1="64" x2="726" y2="30"/>
+      <line x1="576" y1="316" x2="726" y2="350"/>
+    </g>
+    <text x="726" y="18" font-size="12.5" class="lbl">THE FULL TEXT</text>
+    <g transform="translate(726,30)">
+      <rect width="214" height="320" rx="10" fill="none" stroke="rgba(237,233,220,.30)" stroke-width="1.3"/>
+      <text x="18" y="30" font-size="15.5" fill="var(--accent)">your files</text>
+      <g fill="rgba(237,233,220,.20)">
+        <rect x="20" y="50" width="38" height="24" rx="4"/><rect x="66" y="50" width="38" height="24" rx="4"/><rect x="112" y="50" width="38" height="24" rx="4"/><rect x="158" y="50" width="38" height="24" rx="4"/>
+        <rect x="20" y="82" width="38" height="24" rx="4"/><rect x="66" y="82" width="38" height="24" rx="4" fill="color-mix(in srgb,var(--accent) 42%,transparent)"/><rect x="112" y="82" width="38" height="24" rx="4"/><rect x="158" y="82" width="38" height="24" rx="4"/>
+        <rect x="20" y="114" width="38" height="24" rx="4"/><rect x="66" y="114" width="38" height="24" rx="4"/><rect x="112" y="114" width="38" height="24" rx="4"/><rect x="158" y="114" width="38" height="24" rx="4"/>
+        <rect x="20" y="146" width="38" height="24" rx="4"/><rect x="66" y="146" width="38" height="24" rx="4"/><rect x="112" y="146" width="38" height="24" rx="4"/><rect x="158" y="146" width="38" height="24" rx="4"/>
+        <rect x="20" y="178" width="38" height="24" rx="4" fill="color-mix(in srgb,var(--accent) 42%,transparent)"/><rect x="66" y="178" width="38" height="24" rx="4"/><rect x="112" y="178" width="38" height="24" rx="4"/><rect x="158" y="178" width="38" height="24" rx="4" fill="color-mix(in srgb,var(--accent) 42%,transparent)"/>
+        <rect x="20" y="210" width="38" height="24" rx="4"/><rect x="66" y="210" width="38" height="24" rx="4"/><rect x="112" y="210" width="38" height="24" rx="4"/><rect x="158" y="210" width="38" height="24" rx="4"/>
+        <rect x="20" y="242" width="38" height="24" rx="4"/><rect x="66" y="242" width="38" height="24" rx="4"/><rect x="112" y="242" width="38" height="24" rx="4"/><rect x="158" y="242" width="38" height="24" rx="4"/>
+      </g>
+    </g>
+    <text x="726" y="374" font-size="12.5" class="lbl">OPENED ONLY WHEN NEEDED</text>
+    </g>
+  </svg>
+  <a class="vlink" href="https://www.youtube.com/watch?v=wodr2cUI_VU" target="_blank" rel="noopener">
+    <span class="vthumb"><img src="https://i.ytimg.com/vi/wodr2cUI_VU/maxresdefault.jpg" onerror="this.src='https://i.ytimg.com/vi/wodr2cUI_VU/mqdefault.jpg'" alt=""></span>
+  </a>
+</section>
+
+<!-- S12 : the build prompt -->
+<section class="slide" data-ch="3" style="padding-top:56px">
+  <h1 style="font-size:42px;margin-bottom:24px">The <em>build</em> prompt.</h1>
+  <div class="pwrap" style="width:1000px">
+    <div class="ptab">PROMPT</div>
+    <div class="prompt" style="font-size:16px;line-height:1.58;padding:26px 32px 24px">
+      <p>Build a knowledge system for this folder:</p>
+      <div class="li" style="margin-top:.85em"><b>1.</b><span>Create a file called <span class="hl">map.md</span>. Lay this folder out as a tree: every folder, subfolder, and file. Include <span class="hl wr">one line per file</span> saying what it is. Next to each file, point to its summary so a reader knows where to go deeper.</span></div>
+      <div class="li"><b>2.</b><span>Create a folder called <span class="hl">summaries</span>. For every document, write one summary — a few sentences for simple files, up to one page for dense ones. Only include facts that appear in the document, and <span class="hl wr">name the source file at the top</span>. If something is unclear, write "unclear" rather than guessing.</span></div>
+      <div class="li"><b>3.</b><span>Work through every single file. When you're done, tell me the <span class="hl wr">exact count of files you processed versus files in the folder</span>.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- S13 : retrieval instructions -->
+<section class="slide" data-ch="3">
+  <h1>Map, then summaries, then <em>source</em>.</h1>
+  <div class="pwrap" style="width:960px;margin-top:8px">
+    <div class="ptab">CLAUDE.md<span class="sep">·</span>AGENTS.md</div>
+    <div class="prompt" style="font-size:18.5px">
+      <p>When I ask a question:</p>
+      <div class="li" style="margin-top:.8em"><b>1.</b><span><span class="hl wr">Read map.md first</span> and find the most likely files.</span></div>
+      <div class="li"><b>2.</b><span>Read those files' summaries.</span></div>
+      <div class="li"><b>3.</b><span>Only open the full documents you still need.</span></div>
+      <div class="li"><b>4.</b><span>Every answer must <span class="hl wr">name the file it came from</span> and the section or page. If the answer isn't in these files, <span class="hl">say "not found."</span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CH4 · TEST ============ -->
+
+<!-- S14 : test before trust -->
+<section class="slide" data-ch="4">
+  <h1>Test it before you <em>trust</em> it.</h1>
+  <div style="display:flex;flex-direction:column;gap:36px;margin-top:40px">
+    <div style="display:flex;align-items:center;gap:30px;justify-content:space-between;width:860px">
+      <div style="font-family:'Old Standard TT',serif;font-size:28px">What did we quote them last fall?</div>
+      <span class="slip" style="font-size:15px">2025_quote.pdf · p.2 <span class="ok">✓</span></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:30px;justify-content:space-between;width:860px">
+      <div style="font-family:'Old Standard TT',serif;font-size:28px">When does that contract end?</div>
+      <span class="slip" style="font-size:15px">msa_2026.docx · sec 7 <span class="ok">✓</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CH5 · KEEP ALIVE ============ -->
+
+<!-- S15 : maintenance lines -->
+<section class="slide" data-ch="5">
+  <h1>Two lines keep it <em>alive</em>.</h1>
+  <div class="pwrap" style="width:960px;margin-top:8px">
+    <div class="ptab">CLAUDE.md<span class="sep">·</span>AGENTS.md</div>
+    <div class="prompt" style="font-size:20px">
+      <p>Whenever files are added or changed in this folder, <span class="hl wr">update map.md and the matching summaries</span> before doing anything else. When you learn something important during our work — a decision, a correction, a preference — <span class="hl wr">add it to the right summary</span>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CH6 · RECAP ============ -->
+
+<section class="slide recap" data-ch="6">
+  <h1>Recap.</h1>
+  <div style="margin-top:14px">
+    <div class="rrow fade" data-s="1" style="--c:#D9A83C">
+      <div class="rglyph"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="3" width="4" height="12" rx="1" fill="#D9A83C"/><rect x="9" y="6" width="4" height="9" rx="1" fill="rgba(237,233,220,.35)"/><line x1="1" y1="16" x2="17" y2="16" stroke="rgba(237,233,220,.5)" stroke-width="1"/></svg></div>
+      <div class="rtext"><b>Start small.</b> Grow it one shelf at a time.</div>
+    </div>
+    <div class="rrow fade" data-s="2" style="--c:#E2603F">
+      <div class="rglyph"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="5" width="9" height="10" rx="2" fill="none" stroke="rgba(237,233,220,.5)" stroke-width="1.3"/><rect x="7" y="2" width="9" height="10" rx="2" fill="#0A100E" stroke="#E2603F" stroke-width="1.3"/></svg></div>
+      <div class="rtext"><b>Work on a copy.</b> Every move gets logged.</div>
+    </div>
+    <div class="rrow fade" data-s="3" style="--c:#A78BF2">
+      <div class="rglyph"><svg width="18" height="18" viewBox="0 0 18 18"><line x1="4" y1="3" x2="4" y2="15" stroke="#A78BF2" stroke-width="1.4"/><line x1="4" y1="6" x2="12" y2="6" stroke="rgba(237,233,220,.5)" stroke-width="1.3"/><line x1="4" y1="10" x2="14" y2="10" stroke="rgba(237,233,220,.5)" stroke-width="1.3"/><line x1="4" y1="14" x2="11" y2="14" stroke="rgba(237,233,220,.5)" stroke-width="1.3"/></svg></div>
+      <div class="rtext"><b>Explore, then build:</b> map → summaries → source.</div>
+    </div>
+    <div class="rrow fade" data-s="4" style="--c:#3FBE8E">
+      <div class="rglyph"><svg width="18" height="16" viewBox="0 0 18 16"><path d="M2 8 L7 13 L16 3" fill="none" stroke="#3FBE8E" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+      <div class="rtext"><b>Test before you trust.</b> Update as you work.</div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* ---------- chapters ---------- */
+/* chapter accents (per data-ch): 0 brass,1 vermilion,2 sky,3 violet,4 jade,5 cyan,6 pearl */
+const CH  = [
+  {label:'One Shelf', acc:'#D9A83C'},
+  {label:'Copy First',acc:'#E2603F'},
+  {label:'Look First',acc:'#5C9DF6'},
+  {label:'Build',     acc:'#A78BF2'},
+  {label:'Test',      acc:'#3FBE8E'},
+  {label:'Keep Alive',acc:'#46C4D6'},
+  {label:'Recap',     acc:'#D8D2C2'},
+];
+
+const stage  = document.getElementById('stage');
+const glow   = document.getElementById('glow');
+const slides = [...document.querySelectorAll('.slide')];
+const navEl  = document.getElementById('nav');
+const cnum   = document.getElementById('cnum');
+document.getElementById('ctot').textContent = String(slides.length).padStart(2,'0');
+
+slides.forEach(s => s.style.setProperty('--accent', CH[+s.dataset.ch].acc));
+
+/* ---------- spines ---------- */
+document.querySelectorAll('[data-spines]').forEach(el=>{
+  const n = +el.dataset.spines;
+  const hmin = +el.dataset.hmin, hmax = +el.dataset.hmax;
+  const accRaw = el.dataset.acc;
+  const accAll = accRaw === 'all';
+  const acc = accAll ? [] : (accRaw||'').split(',').filter(x=>x!=='').map(Number);
+  const dim = el.classList.contains('dim');
+  const acch = (el.dataset.acch||'').split(',').filter(x=>x!=='').map(Number);
+  const taper = (el.dataset.taper||'').split(',').filter(x=>x!=='').map(Number);
+  const nDim = n - (accAll ? n : acc.length);
+  let j = 0;
+  for(let i=0;i<n;i++){
+    const d = document.createElement('div');
+    const on = accAll || acc.includes(i);
+    d.className = 'spine' + (on?' on':'');
+    let h;
+    if(on){
+      h = acch.length ? (acch[acc.indexOf(i)] ?? hmin) : hmin + ((i*53+29) % (hmax-hmin+1));
+    } else if(taper.length === 2){
+      const t = nDim > 1 ? j/(nDim-1) : 0;
+      h = Math.round(taper[0] + (taper[1]-taper[0])*t + ((i*37)%9) - 4);
+      j++;
+    } else {
+      h = hmin + ((i*53+29) % (hmax-hmin+1));
+    }
+    d.style.height = Math.max(6,h)+'px';
+    if(dim) d.style.background = 'rgba(237,233,220,.10)';
+    if(el.dataset.tone === 'mid') d.style.background = 'rgba(237,233,220,.34)';
+    el.appendChild(d);
+  }
+});
+
+/* ---------- nav ---------- */
+const firstOfCh = CH.map((_,c)=> slides.findIndex(s=>+s.dataset.ch===c));
+CH.forEach((ch,i)=>{
+  const item = document.createElement('div');
+  item.className = 'nitem';
+  item.innerHTML = `<span class="nspine"></span><span class="nlabel">${ch.label}</span>`;
+  item.addEventListener('click',()=>show(firstOfCh[i],1));
+  navEl.appendChild(item);
+});
+const navItems = [...navEl.children];
+
+/* ---------- sizing : fill viewport ---------- */
+function size(){
+  const vw = innerWidth, vh = innerHeight;
+  const W = Math.max(1200, Math.min(1640, Math.round(720*vw/vh)));
+  stage.style.width = W+'px';
+  const s = Math.min(vw/W, vh/720);
+  stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize', size); size();
+
+/* ---------- engine ---------- */
+let ci = 0, si = 0;
+const maxStep = sl => {
+  const f = [...sl.querySelectorAll('[data-s]')].map(e=>+e.dataset.s);
+  return f.length ? Math.max(...f) : 0;
+};
+function applyReveal(sl){
+  sl.querySelectorAll('[data-s]').forEach(f=>{
+    const s = +f.dataset.s;
+    f.classList.toggle('on', s <= si);
+    f.classList.toggle('cur', s === si);
+  });
+}
+function show(n, dir){
+  ci = Math.max(0, Math.min(slides.length-1, n));
+  const sl = slides[ci];
+  si = dir < 0 ? maxStep(sl) : 0;
+  slides.forEach((s,k)=>s.classList.toggle('active', k===ci));
+  applyReveal(sl);
+  const ch = +sl.dataset.ch;
+  navItems.forEach((it,k)=>{
+    it.classList.toggle('done',   k <  ch);
+    it.classList.toggle('active', k === ch);
+    it.style.setProperty('--acc', CH[ch].acc);
+  });
+  glow.style.background =
+    `radial-gradient(860px 460px at 26% -6%, ${CH[ch].acc}1E, transparent 70%)`;
+  cnum.textContent = String(ci+1).padStart(2,'0');
+}
+function next(){
+  if (si < maxStep(slides[ci])){ si++; applyReveal(slides[ci]); }
+  else if (ci < slides.length-1) show(ci+1, 1);
+}
+function prev(){
+  if (si > 0){ si--; applyReveal(slides[ci]); }
+  else if (ci > 0) show(ci-1, -1);
+}
+addEventListener('keydown', e=>{
+  if (e.key==='ArrowRight'||e.key==='PageDown'){ e.preventDefault(); next(); }
+  else if (e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); prev(); }
+  else if (e.key==='Home'){ e.preventDefault(); show(0,1); }
+  else if (e.key==='End'){ e.preventDefault(); show(slides.length-1,-1); }
+});
+
+/* read-only hash jump: #N or #N.step (1-based) for verification */
+function applyHash(){
+  const m = location.hash.match(/^#(\d+)(?:\.(\d+))?$/);
+  if(!m) return;
+  show(+m[1]-1, 1);
+  if(m[2]){ si = Math.min(+m[2], maxStep(slides[ci])); applyReveal(slides[ci]); }
+}
+addEventListener('hashchange', applyHash);
+
+show(0,1); applyHash();
+window.__deck = { show, next, prev, get ci(){return ci}, get si(){return si},
+                  count: slides.length, maxStep: i=>maxStep(slides[i]) };
+</script>
+</body>
+</html>
